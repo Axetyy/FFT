@@ -10,22 +10,90 @@ cooley_tukey_ifft = _ifft_module.cooley_tukey_ifft
 cooley_tukey_ifft_axis = _ifft_module.cooley_tukey_ifft_axis
 
 
+def fft_any(values):
+    """Return a forward FFT for any non-empty one-dimensional input."""
+    array = np.asarray(values)
+    if array.ndim != 1 or array.size == 0:
+        raise ValueError("FFT input must be a non-empty one-dimensional array")
+    if array.size & (array.size - 1) == 0:
+        return cooley_tukey_fft(array)
+
+    n = array.size
+    convolution_size = 1 << (2 * n - 2).bit_length()
+    indices = np.arange(n, dtype=np.float64)
+    chirp = np.exp(-1j * np.pi * indices * indices / n)
+    left = np.zeros(convolution_size, dtype=np.complex128)
+    right = np.zeros(convolution_size, dtype=np.complex128)
+    left[:n] = np.asarray(array, dtype=np.complex128) * chirp
+    right[:n] = np.conjugate(chirp)
+    if n > 1:
+        right[convolution_size - n + 1:] = np.conjugate(chirp[1:][::-1])
+    convolution = cooley_tukey_ifft(cooley_tukey_fft(left) * cooley_tukey_fft(right))
+    return chirp * convolution[:n]
+
+
+def ifft_any(values):
+    """Return a normalized inverse FFT for any non-empty one-dimensional input."""
+    array = np.asarray(values)
+    if array.ndim != 1 or array.size == 0:
+        raise ValueError("IFFT input must be a non-empty one-dimensional array")
+    return np.conjugate(fft_any(np.conjugate(array))) / array.size
+
+
+def fftfreq(length, d=1.0):
+    """Return the DFT sample frequencies in standard FFT order."""
+    if not isinstance(length, (int, np.integer)) or length <= 0:
+        raise ValueError("FFT length must be a positive integer")
+    if d == 0:
+        raise ValueError("Sample spacing must be non-zero")
+    indices = np.arange(length, dtype=np.float64)
+    indices[indices >= (length + 1) // 2] -= length
+    return indices / (length * d)
+
+
+def _fft_any_axis(values, axis, inverse=False):
+    array = np.asarray(values)
+    if array.ndim == 0:
+        raise ValueError("FFT input must have at least one dimension")
+    if not isinstance(axis, (int, np.integer)):
+        raise ValueError("FFT axis must be an integer")
+    axis = int(axis)
+    if axis < 0:
+        axis += array.ndim
+    if axis < 0 or axis >= array.ndim:
+        raise ValueError("FFT axis is out of range")
+
+    length = array.shape[axis]
+    if length == 0:
+        raise ValueError("FFT axis must not be empty")
+    if length & (length - 1) == 0:
+        transform = cooley_tukey_ifft_axis if inverse else cooley_tukey_fft_axis
+        return transform(array, axis=axis)
+
+    moved = np.moveaxis(np.array(array, dtype=np.complex128, copy=True), axis, -1)
+    transformed = np.empty_like(moved)
+    transform = ifft_any if inverse else fft_any
+    for index in np.ndindex(moved.shape[:-1]):
+        transformed[index] = transform(moved[index])
+    return np.moveaxis(transformed, -1, axis)
+
+
 def fft2(values):
-    """Return the 2D forward FFT for an array with power-of-two dimensions."""
+    """Return a 2D forward FFT for any non-empty array dimensions."""
     array = np.asarray(values)
     if array.ndim != 2 or min(array.shape) == 0:
         raise ValueError("2D FFT input must be a non-empty 2D array")
-    transformed = cooley_tukey_fft_axis(array, axis=1)
-    return cooley_tukey_fft_axis(transformed, axis=0)
+    transformed = _fft_any_axis(array, axis=1)
+    return _fft_any_axis(transformed, axis=0)
 
 
 def ifft2(values):
-    """Return the normalized 2D inverse FFT for power-of-two dimensions."""
+    """Return a normalized 2D inverse FFT for any non-empty array dimensions."""
     array = np.asarray(values)
     if array.ndim != 2 or min(array.shape) == 0:
         raise ValueError("2D IFFT input must be a non-empty 2D array")
-    transformed = cooley_tukey_ifft_axis(array, axis=1)
-    return cooley_tukey_ifft_axis(transformed, axis=0)
+    transformed = _fft_any_axis(array, axis=1, inverse=True)
+    return _fft_any_axis(transformed, axis=0, inverse=True)
 
 
 def _transform_shape(shape):
@@ -36,15 +104,14 @@ def _transform_shape(shape):
     if len(dimensions) != 2 or any(
         not isinstance(length, (int, np.integer))
         or length <= 0
-        or int(length) & (int(length) - 1)
         for length in dimensions
     ):
-        raise ValueError("2D FFT dimensions must be positive powers of two")
+        raise ValueError("2D FFT dimensions must be positive integers")
     return tuple(int(length) for length in dimensions)
 
 
 def rfft2(values, s=None):
-    """Return the non-redundant 2D real FFT for radix-2 dimensions."""
+    """Return the non-redundant 2D real FFT for any positive dimensions."""
     array = np.asarray(values)
     if array.ndim != 2:
         raise ValueError("2D real FFT input must be two-dimensional")
@@ -110,6 +177,9 @@ __all__ = [
     "cooley_tukey_ifft",
     "cooley_tukey_fft_axis",
     "cooley_tukey_ifft_axis",
+    "fft_any",
+    "ifft_any",
+    "fftfreq",
     "fft2",
     "ifft2",
     "rfft2",
