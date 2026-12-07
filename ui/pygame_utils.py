@@ -1,5 +1,6 @@
 """Small pygame widgets and the Page base class."""
 import pygame
+import numpy as np
 
 BG = (10, 12, 20)
 PANEL = (24, 28, 42)
@@ -82,3 +83,34 @@ class Page:
     def draw(self, surface):
         for w in self.widgets:
             w.draw(surface)
+
+
+def draw_waveform(surface, samples, rect, color=ACCENT):
+    pygame.draw.rect(surface, PANEL, rect, border_radius=8)
+    pygame.draw.line(surface, (60, 66, 90), (rect.left, rect.centery), (rect.right, rect.centery))
+    values = np.asarray(samples, dtype=np.float64)
+    if values.ndim == 2:
+        values = values.mean(axis=1)
+    if values.size == 0:
+        return
+    scale = max(float(np.max(np.abs(values))), 1e-12)
+    for x in range(rect.w):
+        start = x * values.size // rect.w
+        end = max(start + 1, (x + 1) * values.size // rect.w)
+        section = values[start:min(end, values.size)]
+        if section.size:
+            top = rect.centery - int(float(section.max()) / scale * (rect.h * 0.44))
+            bottom = rect.centery - int(float(section.min()) / scale * (rect.h * 0.44))
+            pygame.draw.line(surface, color, (rect.x + x, top), (rect.x + x, bottom))
+
+
+def draw_image(surface, image, rect):
+    values = np.asarray(image)
+    if values.ndim == 2:
+        values = np.repeat(values[:, :, None], 3, axis=2)
+    values = np.ascontiguousarray(values[:, :, :3].astype(np.uint8))
+    source = pygame.surfarray.make_surface(values.transpose(1, 0, 2))
+    scale = min(rect.w / source.get_width(), rect.h / source.get_height())
+    size = (max(1, int(source.get_width() * scale)), max(1, int(source.get_height() * scale)))
+    fitted = pygame.transform.smoothscale(source, size)
+    surface.blit(fitted, fitted.get_rect(center=rect.center))
