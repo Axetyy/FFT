@@ -14,6 +14,7 @@ def _complex_vector(z):
 def cooley_tukey_fft_axis(z, axis=-1):
     """Apply the forward radix-2 FFT along one axis of an array."""
     values = np.asarray(z)
+    
     if values.ndim == 0:
         raise ValueError("FFT input must have at least one dimension")
     if not isinstance(axis, (int, np.integer)):
@@ -27,6 +28,7 @@ def cooley_tukey_fft_axis(z, axis=-1):
     n = values.shape[axis]
     if n == 0 or n & (n - 1):
         raise ValueError("FFT axis length must be a non-zero power of two")
+    
     values = np.moveaxis(np.array(values, dtype=np.complex128, copy=True), axis, -1)
     original_shape = values.shape
     values = values.reshape(-1, n)

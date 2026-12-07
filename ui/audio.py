@@ -3,6 +3,9 @@ import pygame
 
 
 def _ensure_mixer():
+    """
+    Ensure the audio mixer is initialized.
+    """
     if pygame.mixer.get_init() is None:
         try:
             pygame.mixer.init(frequency=44100, size=-16, channels=2)
@@ -11,6 +14,9 @@ def _ensure_mixer():
 
 
 def load_audio(path):
+    """
+    Load audio from a file and return the samples and sample rate.
+    """
     _ensure_mixer()
     sound = pygame.mixer.Sound(path)
     samples = pygame.sndarray.array(sound)
@@ -22,6 +28,9 @@ def load_audio(path):
 
 
 def make_sound(samples):
+    """
+    Create a pygame Sound object from audio samples.
+    """
     _ensure_mixer()
     values = np.asarray(samples, dtype=np.float64)
     if values.ndim == 1:
