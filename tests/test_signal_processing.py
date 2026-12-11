@@ -4,7 +4,7 @@ import numpy as np
 
 from core.audio import denoise_audio, separate_stereo_ica
 from core.convolution import direct_convolve2d, fft_convolve2d
-from core.image_compression import compress_image_fft
+from core.image_compression import compress_image_fft, fft_shape
 
 
 class AudioProcessingTests(unittest.TestCase):
@@ -75,7 +75,8 @@ class ImageProcessingTests(unittest.TestCase):
         rng = np.random.default_rng(13)
         image = rng.integers(0, 256, size=(31, 24), dtype=np.uint8)
         reconstructed, kept = compress_image_fft(image, 100)
-        self.assertEqual(kept, image.shape[0] * (image.shape[1] // 2 + 1))
+        padded_shape = fft_shape(image.shape)
+        self.assertEqual(kept, padded_shape[0] * (padded_shape[1] // 2 + 1))
         np.testing.assert_array_equal(reconstructed, image)
 
     def test_compression_reduces_the_retained_bin_count(self):

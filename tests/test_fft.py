@@ -5,7 +5,6 @@ import numpy as np
 from core.fft_at_home import (
     cooley_tukey_fft,
     cooley_tukey_ifft,
-    fftfreq,
     fft2,
     ifft2,
     irfft2,
@@ -67,28 +66,25 @@ class CooleyTukeyTests(unittest.TestCase):
             np.testing.assert_allclose(transformed, direct_dft2(values))
             np.testing.assert_allclose(ifft2(transformed), values)
 
-    def test_arbitrary_length_fft_and_frequency_bins(self):
-        rng = np.random.default_rng(100)
+    def test_non_power_of_two_lengths_are_rejected(self):
         for length in (3, 5, 6, 17):
-            values = rng.normal(size=length) + 1j * rng.normal(size=length)
-            transformed = fft_any(values)
-            np.testing.assert_allclose(transformed, direct_dft(values), atol=1e-12)
-            np.testing.assert_allclose(ifft_any(transformed), values, atol=1e-12)
-        np.testing.assert_allclose(fftfreq(6, d=1 / 6), [0, 1, 2, -3, -2, -1])
+            with self.subTest(length=length):
+                with self.assertRaises(ValueError):
+                    cooley_tukey_fft(np.ones(length))
 
-    def test_arbitrary_fft_handles_the_notebook_sample_count(self):
-        length = 6000
+    def test_fft_detects_the_dominant_frequency(self):
+        length = 8192
         bin_index = 173
         values = np.exp(2j * np.pi * bin_index * np.arange(length) / length)
-        transformed = fft_any(values)
+        transformed = cooley_tukey_fft(values)
         self.assertEqual(int(np.argmax(np.abs(transformed))), bin_index)
         self.assertAlmostEqual(float(np.max(np.abs(transformed))), length, places=8)
-        np.testing.assert_allclose(ifft_any(transformed), values, atol=1e-10)
+        np.testing.assert_allclose(cooley_tukey_ifft(transformed), values, atol=1e-10)
 
     def test_real_2d_transforms_match_direct_dft_with_zero_padding(self):
         rng = np.random.default_rng(101)
         values = rng.normal(size=(5, 7))
-        shape = (8, 15)
+        shape = (8, 16)
         transformed = rfft2(values, s=shape)
         padded = np.zeros(shape)
         padded[:values.shape[0], :values.shape[1]] = values

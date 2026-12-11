@@ -5,7 +5,7 @@ import numpy as np
 import pygame
 
 from core.contours import demo_image, load_image
-from core.image_compression import compress_image_fft
+from core.image_compression import compress_image_fft, fft_shape
 from ui.file_dialog import FileDialog
 from ui.pygame_utils import MUTED, Page, Button, Slider, draw_image, text
 
@@ -71,7 +71,8 @@ class CompressionPage(Page):
         except ValueError as error:
             self.message = f"Could not compress image: {error}"
             return
-        total = self.original.shape[0] * (self.original.shape[1] // 2 + 1)
+        shape = fft_shape(self.original.shape)
+        total = shape[0] * (shape[1] // 2 + 1)
         error = float(np.sqrt(np.mean(
             (self.original.astype(np.float64) - self.reconstruction.astype(np.float64)) ** 2
         )))
